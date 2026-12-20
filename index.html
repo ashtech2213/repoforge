@@ -150,7 +150,7 @@
     </div>
   </div>
 
-  <!-- Workspace Modal (Workflow A + Preview + History + Link + Commit) -->
+  <!-- Workspace Modal (Workflow A + Preview + History + Commit) -->
   <div id="workspaceModal" class="hidden fixed inset-0 z-40 bg-slate-900 flex flex-col">
     <!-- Top Bar -->
     <div class="flex items-center justify-between px-3 py-2.5 bg-slate-900 border-b border-slate-800" style="padding-top: max(0.625rem, env(safe-area-inset-top));">
@@ -159,15 +159,14 @@
         <p id="wsRepoTitle" class="text-sm font-semibold truncate"></p>
         <p id="wsRepoMeta" class="text-[10px] text-slate-400 truncate"></p>
       </div>
-      <a id="wsLiveLink" href="#" target="_blank" rel="noopener" class="hidden text-xs font-semibold text-emerald-400 px-2 py-1 bg-emerald-500/10 rounded-lg">Live ↗</a>
+      <a id="wsLiveLink" href="#" target="_blank" class="hidden text-xs font-semibold text-emerald-400 px-2 py-1 bg-emerald-500/10 rounded-lg">Live ↗</a>
     </div>
 
     <!-- Tabs -->
-    <div class="flex border-b border-slate-800 bg-slate-900/80 text-xs font-semibold overflow-x-auto no-scrollbar">
-      <button onclick="switchWsTab('chat')" id="tabChat" class="flex-1 min-w-[70px] py-2.5 border-b-2 border-indigo-500 text-indigo-300">AI Builder</button>
-      <button onclick="switchWsTab('preview')" id="tabPreview" class="flex-1 min-w-[70px] py-2.5 border-b-2 border-transparent text-slate-400">Preview</button>
-      <button onclick="switchWsTab('history')" id="tabHistory" class="flex-1 min-w-[70px] py-2.5 border-b-2 border-transparent text-slate-400">History</button>
-      <button onclick="switchWsTab('link')" id="tabLink" class="flex-1 min-w-[70px] py-2.5 border-b-2 border-transparent text-slate-400">Link</button>
+    <div class="flex border-b border-slate-800 bg-slate-900/80 text-xs font-semibold">
+      <button onclick="switchWsTab('chat')" id="tabChat" class="flex-1 py-2.5 border-b-2 border-indigo-500 text-indigo-300">AI Builder</button>
+      <button onclick="switchWsTab('preview')" id="tabPreview" class="flex-1 py-2.5 border-b-2 border-transparent text-slate-400">Preview</button>
+      <button onclick="switchWsTab('history')" id="tabHistory" class="flex-1 py-2.5 border-b-2 border-transparent text-slate-400">History</button>
     </div>
 
     <!-- Tab: AI Builder / Follow-Up Tweaks -->
@@ -195,7 +194,7 @@
         </div>
       </div>
 
-      <div class="p-3 border-t border-slate-800 flex gap-2" style="padding-bottom: max(0.75rem, env(safe-area-inset-top));">
+      <div class="p-3 border-t border-slate-800 flex gap-2" style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));">
         <input id="wsPromptInput" type="text" placeholder="Ask Gemini to add a feature or tweak..."
           onkeydown="if(event.key==='Enter') sendWorkspacePrompt()"
           class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -216,33 +215,6 @@
     <div id="panelHistory" class="hidden flex-1 overflow-y-auto p-4 space-y-3">
       <p class="text-xs text-slate-400">Tap any commit below to load that version into your Preview. You can then commit it to roll back.</p>
       <div id="historyList" class="space-y-2.5"></div>
-    </div>
-
-    <!-- Tab: Link & Deployment Info -->
-    <div id="panelLink" class="hidden flex-1 overflow-y-auto p-5 space-y-4">
-      <div>
-        <h3 class="text-sm font-semibold text-white mb-1">GitHub Pages URL</h3>
-        <p class="text-xs text-slate-400 mb-3">Your app's live published address:</p>
-        <div class="p-3 bg-slate-800 border border-slate-700 rounded-xl text-xs font-mono text-indigo-300 break-all select-all" id="wsPagesUrlDisplay">
-          Loading...
-        </div>
-      </div>
-
-      <div class="flex gap-2">
-        <a id="wsPagesOpenBtn" href="#" target="_blank" rel="noopener" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold text-center active:scale-95 transition shadow-lg shadow-emerald-600/20">
-          Open in Safari ↗
-        </a>
-        <button onclick="copyPagesUrl()" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold active:scale-95 transition">
-          Copy Link
-        </button>
-      </div>
-
-      <div class="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/30 space-y-1.5">
-        <p class="text-xs font-semibold text-amber-200">Tip for Google OAuth Sign-In</p>
-        <p class="text-xs text-slate-300 leading-relaxed">
-          If your app uses Google Sign-In or other OAuth flows, please open this link directly in <strong>Safari</strong> (rather than embedded web views) to prevent origin=null authentication errors.
-        </p>
-      </div>
     </div>
   </div>
 
@@ -304,4 +276,385 @@
     }
 
     function stripHtmlFences(text) {
-      const fenced = text.match(/
+      const fenced = text.match(/```(?:html)?\s*([\s\S]*?)```/i);
+      if (fenced && fenced[1]) return fenced[1].trim();
+      const idx = text.search(/<!DOCTYPE html|<html/i);
+      if (idx !== -1) return text.slice(idx).trim();
+      return text.trim();
+    }
+
+    // --- Settings ---
+    function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
+    function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+
+    async function saveSettings() {
+      ghToken = document.getElementById('ghTokenInput').value.trim();
+      geminiKey = document.getElementById('geminiKeyInput').value.trim();
+      const model = document.getElementById('modelSelect').value;
+      localStorage.setItem('rf_gh_token', ghToken);
+      localStorage.setItem('rf_gemini_key', geminiKey);
+      localStorage.setItem('rf_model', model);
+      document.getElementById('wsModelSelect').value = model;
+      closeSettingsModal();
+      if (ghToken) await initGitHub();
+      showToast('Settings saved');
+    }
+
+    async function initGitHub() {
+      try {
+        const res = await fetch(`${GH_API}/user`, { headers: GH_HEADERS(ghToken) });
+        if (!res.ok) throw new Error('Invalid GitHub token');
+        const user = await res.json();
+        ghUser = user.login;
+        localStorage.setItem('rf_gh_user', ghUser);
+        document.getElementById('statusSubtitle').textContent = `@${ghUser}`;
+        document.getElementById('statusSubtitle').className = 'text-xs text-emerald-400';
+        document.getElementById('setupBanner').classList.add('hidden');
+        await loadRepos();
+      } catch (e) {
+        document.getElementById('statusSubtitle').textContent = 'Auth error — check token';
+        document.getElementById('statusSubtitle').className = 'text-xs text-rose-400';
+        showToast('GitHub auth failed');
+      }
+    }
+
+    async function loadRepos() {
+      if (!ghToken) return openSettingsModal();
+      document.getElementById('loadingRepos').classList.remove('hidden');
+      try {
+        const res = await fetch(`${GH_API}/user/repos?sort=updated&per_page=100`, { headers: GH_HEADERS(ghToken) });
+        repos = await res.json();
+        renderRepos();
+      } catch (e) {
+        showToast('Could not load repos');
+      } finally {
+        document.getElementById('loadingRepos').classList.add('hidden');
+      }
+    }
+
+    function renderRepos() {
+      const q = document.getElementById('repoSearch').value.trim().toLowerCase();
+      const filtered = (repos || []).filter(r => !q || r.name.toLowerCase().includes(q) || (r.description || '').toLowerCase().includes(q));
+      const list = document.getElementById('repoList');
+      if (!filtered.length) {
+        list.innerHTML = '<p class="text-center text-slate-400 text-sm py-8">No repositories found.</p>';
+        return;
+      }
+      list.innerHTML = filtered.map(r => `
+        <div onclick="openRepoWorkspace('${r.name}')" class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 active:scale-[0.98] transition cursor-pointer">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-white">${r.name}</h3>
+            <span class="text-[10px] px-2 py-0.5 rounded-full ${r.private ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">${r.private ? 'Private' : 'Public'}</span>
+          </div>
+          ${r.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2">${r.description}</p>` : ''}
+          <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Branch: ${r.default_branch || 'main'}</span>
+            <span>Updated ${new Date(r.updated_at).toLocaleDateString()}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // --- Workflow A: Open Existing Repo ---
+    async function openRepoWorkspace(name) {
+      const repo = repos.find(r => r.name === name);
+      if (!repo) return;
+      wsMode = 'edit';
+      wsRepo = repo;
+      wsNewRepoName = '';
+      wsBranch = repo.default_branch || 'main';
+      wsHasDraft = false;
+      wsChatHistory = [];
+      wsFileSha = null;
+      wsOriginalCode = '';
+      wsDraftCode = '';
+
+      document.getElementById('wsRepoTitle').textContent = repo.name;
+      document.getElementById('wsRepoMeta').textContent = `${ghUser}/${repo.name} • ${wsBranch}`;
+      const liveLink = document.getElementById('wsLiveLink');
+      liveLink.href = `https://${ghUser}.github.io/${repo.name}/?v=${Date.now()}`;
+      liveLink.classList.remove('hidden');
+
+      updateDraftUI();
+      document.getElementById('wsMessages').innerHTML = '';
+      document.getElementById('workspaceModal').classList.remove('hidden');
+      switchWsTab('chat');
+
+      appendWsMsg('model', `Loading index.html from ${repo.name}...`);
+      try {
+        const res = await fetch(`${GH_API}/repos/${ghUser}/${repo.name}/contents/index.html?ref=${wsBranch}`, { headers: GH_HEADERS(ghToken) });
+        if (res.status === 404) {
+          wsOriginalCode = '';
+          wsDraftCode = '';
+          appendWsMsg('model', 'No index.html found yet. Describe the app you want to create for this repo.');
+        } else {
+          const data = await res.json();
+          wsFileSha = data.sha;
+          wsOriginalCode = base64ToUtf8(data.content);
+          wsDraftCode = wsOriginalCode;
+          document.getElementById('previewFrame').srcdoc = wsOriginalCode;
+          appendWsMsg('model', `Loaded index.html (${wsOriginalCode.length.toLocaleString()} chars). What feature should I add or tweak?`);
+        }
+        loadCommitHistory();
+      } catch (e) {
+        appendWsMsg('model', 'Failed to load index.html from GitHub.');
+      }
+    }
+
+    // --- Workflow B: New PWA ---
+    function openNewPwaModal() {
+      if (!ghToken || !geminiKey) {
+        showToast('Add GitHub token & Gemini key in Settings first');
+        return openSettingsModal();
+      }
+      document.getElementById('newPwaModal').classList.remove('hidden');
+    }
+    function closeNewPwaModal() { document.getElementById('newPwaModal').classList.add('hidden'); }
+
+    async function generateNewPwa() {
+      const name = document.getElementById('newRepoName').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-');
+      const prompt = document.getElementById('newRepoPrompt').value.trim();
+      const model = document.getElementById('newRepoModel').value;
+      if (!name || !prompt) return showToast('Enter a repo name and description');
+
+      closeNewPwaModal();
+      wsMode = 'new';
+      wsRepo = null;
+      wsNewRepoName = name;
+      wsBranch = 'main';
+      wsFileSha = null;
+      wsOriginalCode = '';
+      wsDraftCode = '';
+      wsChatHistory = [];
+      wsHasDraft = false;
+
+      document.getElementById('wsRepoTitle').textContent = name;
+      document.getElementById('wsRepoMeta').textContent = 'New PWA (not yet created on GitHub)';
+      document.getElementById('wsLiveLink').classList.add('hidden');
+      document.getElementById('wsModelSelect').value = model;
+      document.getElementById('wsMessages').innerHTML = '';
+      document.getElementById('workspaceModal').classList.remove('hidden');
+      switchWsTab('chat');
+
+      await runGeminiBuild(`Create a complete, mobile-first single-file index.html PWA for iPhone named "${name}". Requirements: ${prompt}`, true);
+    }
+
+    // --- Gemini Builder / Tweaks ---
+    function appendWsMsg(role, text) {
+      const box = document.getElementById('wsMessages');
+      const div = document.createElement('div');
+      div.className = role === 'user'
+        ? 'ml-auto max-w-[85%] bg-indigo-600 text-white p-3 rounded-2xl rounded-tr-sm text-xs whitespace-pre-wrap'
+        : 'mr-auto max-w-[92%] bg-slate-800 text-slate-100 p-3 rounded-2xl rounded-tl-sm text-xs whitespace-pre-wrap';
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    async function sendWorkspacePrompt() {
+      const input = document.getElementById('wsPromptInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      await runGeminiBuild(text, wsMode === 'new' && !wsDraftCode);
+    }
+
+    async function runGeminiBuild(userPrompt, isNewApp = false) {
+      if (!geminiKey) return showToast('Add your Gemini API key in Settings first');
+      const model = document.getElementById('wsModelSelect').value;
+      appendWsMsg('user', userPrompt);
+      const statusMsg = appendWsMsg('model', `Building with ${model}...`);
+      document.getElementById('wsSendBtn').disabled = true;
+
+      const systemInstruction = isNewApp
+        ? 'Return ONLY a complete, self-contained single-file HTML5 PWA using Tailwind CDN, mobile-first dark UI, iOS safe-area insets, and localStorage persistence. Do not truncate code. Return the HTML inside a single ```html code block.'
+        : 'You are updating an existing single-file HTML5 PWA. Preserve ALL existing features unless explicitly asked to remove them. Never truncate or use placeholder comments. Return ONLY the complete updated HTML inside a single ```html code block.';
+
+      const payloadText = isNewApp
+        ? userPrompt
+        : `CURRENT index.html:\n\`\`\`html\n${wsDraftCode || wsOriginalCode}\n\`\`\`\n\nREQUESTED CHANGE:\n${userPrompt}`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: payloadText }] }]
+          })
+        });
+        const data = await res.json();
+        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!raw) throw new Error(data?.error?.message || 'Empty response from Gemini');
+
+        const newHtml = stripHtmlFences(raw);
+        if (!newHtml.toLowerCase().includes('<html') && !newHtml.toLowerCase().includes('<!doctype')) {
+          throw new Error('Gemini did not return valid HTML');
+        }
+
+        wsDraftCode = newHtml;
+        wsHasDraft = true;
+        document.getElementById('previewFrame').srcdoc = wsDraftCode;
+        document.getElementById('commitMsgInput').value = isNewApp
+          ? `Initial ${wsNewRepoName} PWA`
+          : userPrompt.slice(0, 60);
+        updateDraftUI();
+        statusMsg.textContent = `Ready! Preview updated (${newHtml.length.toLocaleString()} chars). Tap Preview to inspect or Commit & Deploy to push live.`;
+      } catch (e) {
+        statusMsg.textContent = 'Error: ' + e.message;
+      } finally {
+        document.getElementById('wsSendBtn').disabled = false;
+      }
+    }
+
+    function updateDraftUI() {
+      document.getElementById('draftBadge').classList.toggle('hidden', !wsHasDraft);
+      document.getElementById('openCommitBtn').classList.toggle('hidden', !wsHasDraft);
+      document.getElementById('previewCommitBtn').classList.toggle('hidden', !wsHasDraft);
+    }
+
+    function openCommitBar() {
+      document.getElementById('commitBar').classList.remove('hidden');
+    }
+
+    // --- Commit & Deploy (and Create Repo + Enable Pages for Workflow B) ---
+    async function commitCurrentDraft() {
+      if (!wsDraftCode) return;
+      const msg = document.getElementById('commitMsgInput').value.trim() || 'Update via RepoForge';
+      const btn = document.getElementById('commitConfirmBtn');
+      btn.disabled = true;
+      btn.textContent = 'Deploying...';
+
+      try {
+        if (wsMode === 'new' && !wsRepo) {
+          // 1. Create repository
+          const createRes = await fetch(`${GH_API}/user/repos`, {
+            method: 'POST',
+            headers: { ...GH_HEADERS(ghToken), 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: wsNewRepoName, private: false, auto_init: false })
+          });
+          if (!createRes.ok) {
+            const err = await createRes.json();
+            throw new Error(err.message || 'Could not create repository');
+          }
+          wsRepo = await createRes.json();
+          wsBranch = wsRepo.default_branch || 'main';
+        }
+
+        // 2. Commit index.html
+        const putBody = {
+          message: msg,
+          content: utf8ToBase64(wsDraftCode),
+          branch: wsBranch
+        };
+        if (wsFileSha) putBody.sha = wsFileSha;
+
+        const putRes = await fetch(`${GH_API}/repos/${ghUser}/${wsRepo.name}/contents/index.html`, {
+          method: 'PUT',
+          headers: { ...GH_HEADERS(ghToken), 'Content-Type': 'application/json' },
+          body: JSON.stringify(putBody)
+        });
+        if (!putRes.ok) {
+          const err = await putRes.json();
+          throw new Error(err.message || 'Commit failed');
+        }
+        const putData = await putRes.json();
+        wsFileSha = putData.content.sha;
+        wsOriginalCode = wsDraftCode;
+        wsHasDraft = false;
+
+        // 3. Enable GitHub Pages if new repo
+        if (wsMode === 'new') {
+          await fetch(`${GH_API}/repos/${ghUser}/${wsRepo.name}/pages`, {
+            method: 'POST',
+            headers: { ...GH_HEADERS(ghToken), 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source: { branch: wsBranch, path: '/' } })
+          }).catch(() => {});
+          wsMode = 'edit';
+          document.getElementById('wsRepoMeta').textContent = `${ghUser}/${wsRepo.name} • ${wsBranch}`;
+        }
+
+        const liveUrl = `https://${ghUser}.github.io/${wsRepo.name}/?v=${Date.now()}`;
+        const liveLink = document.getElementById('wsLiveLink');
+        liveLink.href = liveUrl;
+        liveLink.classList.remove('hidden');
+
+        document.getElementById('commitBar').classList.add('hidden');
+        updateDraftUI();
+        appendWsMsg('model', `Deployed! GitHub Pages will finish updating in ~60 seconds:\n${liveUrl}`);
+        loadRepos();
+        loadCommitHistory();
+        showToast('Committed & deploying!');
+      } catch (e) {
+        showToast(e.message);
+        appendWsMsg('model', 'Deploy error: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Push to GitHub & Deploy';
+      }
+    }
+
+    // --- Commit History / Rollback ---
+    async function loadCommitHistory() {
+      if (!wsRepo) return;
+      const list = document.getElementById('historyList');
+      list.innerHTML = '<p class="text-xs text-slate-400">Loading history...</p>';
+      try {
+        const res = await fetch(`${GH_API}/repos/${ghUser}/${wsRepo.name}/commits?path=index.html&per_page=5`, { headers: GH_HEADERS(ghToken) });
+        const commits = await res.json();
+        if (!Array.isArray(commits) || !commits.length) {
+          list.innerHTML = '<p class="text-xs text-slate-400">No commits found.</p>';
+          return;
+        }
+        list.innerHTML = commits.map(c => `
+          <div class="p-3 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-white truncate">${c.commit.message}</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">${new Date(c.commit.author.date).toLocaleString()} • ${c.sha.slice(0, 7)}</p>
+            </div>
+            <button onclick="loadCommitIntoPreview('${c.sha}')" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-700 text-indigo-300 text-xs font-semibold active:scale-95 transition">
+              Revert
+            </button>
+          </div>
+        `).join('');
+      } catch (e) {
+        list.innerHTML = '<p class="text-xs text-rose-400">Could not load commit history.</p>';
+      }
+    }
+
+    async function loadCommitIntoPreview(sha) {
+      try {
+        const res = await fetch(`${GH_API}/repos/${ghUser}/${wsRepo.name}/contents/index.html?ref=${sha}`, { headers: GH_HEADERS(ghToken) });
+        const data = await res.json();
+        wsDraftCode = base64ToUtf8(data.content);
+        wsHasDraft = true;
+        document.getElementById('previewFrame').srcdoc = wsDraftCode;
+        document.getElementById('commitMsgInput').value = `Revert index.html to ${sha.slice(0, 7)}`;
+        updateDraftUI();
+        switchWsTab('preview');
+        showToast('Loaded older version into Preview');
+      } catch (e) {
+        showToast('Failed to load commit');
+      }
+    }
+
+    // --- Tabs ---
+    function switchWsTab(tab) {
+      ['chat', 'preview', 'history'].forEach(t => {
+        document.getElementById(`panel${t[0].toUpperCase() + t.slice(1)}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab${t[0].toUpperCase() + t.slice(1)}`);
+        btn.className = t === tab
+          ? 'flex-1 py-2.5 border-b-2 border-indigo-500 text-indigo-300'
+          : 'flex-1 py-2.5 border-b-2 border-transparent text-slate-400';
+      });
+    }
+
+    function closeWorkspace() {
+      document.getElementById('workspaceModal').classList.add('hidden');
+      document.getElementById('previewFrame').srcdoc = '';
+      document.getElementById('commitBar').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
