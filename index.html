@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RepoForge" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>RepoForge — Pocket PWA Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    iframe { background: #ffffff; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight leading-tight">RepoForge</h1>
+          <p id="statusSubtitle" class="text-xs text-slate-400">Not connected</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openNewPwaModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold active:scale-95 transition">
+          + New PWA
+        </button>
+        <button onclick="openSettingsModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 active:scale-95 transition" title="Settings">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search -->
+    <div class="mt-3 flex gap-2">
+      <input id="repoSearch" type="search" oninput="renderRepos()" placeholder="Search your GitHub repos..."
+        class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      <button onclick="loadRepos()" class="px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium active:scale-95 transition">
+        Sync
+      </button>
+    </div>
+  </header>
+
+  <!-- Repo List View -->
+  <main class="flex-1 px-4 py-4 pb-10">
+    <div id="setupBanner" class="mb-4 p-4 rounded-2xl bg-indigo-950/60 border border-indigo-500/30 space-y-2.5">
+      <h2 class="text-sm font-semibold text-indigo-200">Connect GitHub & Gemini</h2>
+      <p class="text-xs text-slate-300">Add your GitHub Personal Access Token and Gemini API key in Settings. Everything stays stored privately in your iPhone's browser.</p>
+      <button onclick="openSettingsModal()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold active:scale-95 transition">
+        Open Settings
+      </button>
+    </div>
+
+    <div id="loadingRepos" class="hidden py-10 text-center text-slate-400 text-sm">
+      <div class="inline-block w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mb-2"></div>
+      <p>Loading repositories...</p>
+    </div>
+
+    <div id="repoList" class="grid grid-cols-1 gap-3"></div>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="w-full max-w-md bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold">Settings</h2>
+        <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg bg-slate-800 text-slate-400">Close</button>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">GitHub Personal Access Token</label>
+        <input id="ghTokenInput" type="password" placeholder="github_pat_... or ghp_..."
+          class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <p class="text-[11px] text-slate-400 mt-1">Needs Administration, Contents & Pages (Read/Write), or Classic <span class="text-slate-300">repo</span> scope.</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">Gemini API Key (Google AI Studio)</label>
+        <input id="geminiKeyInput" type="password" placeholder="AIza..."
+          class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">Default Gemini Model</label>
+        <select id="modelSelect" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast edits)</option>
+          <option value="gemini-3.8-flash">gemini-3.8-flash (Complex builds / refactors)</option>
+        </select>
+      </div>
+
+      <button onclick="saveSettings()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm active:scale-95 transition">
+        Save & Connect
+      </button>
+    </div>
+  </div>
+
+  <!-- New PWA Modal (Workflow B) -->
+  <div id="newPwaModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="w-full max-w-md bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold">Create New PWA</h2>
+        <button onclick="closeNewPwaModal()" class="p-1.5 rounded-lg bg-slate-800 text-slate-400">Close</button>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">New Repository Name</label>
+        <input id="newRepoName" type="text" placeholder="e.g., bill-radar"
+          class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">Describe Your App Idea</label>
+        <textarea id="newRepoPrompt" rows="4" placeholder="e.g., A subscription tracker with monthly/yearly burn rate, renewal countdowns, and categories..."
+          class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">Model</label>
+        <select id="newRepoModel" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+          <option value="gemini-3.8-flash">gemini-3.8-flash (Recommended for new apps)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Faster)</option>
+        </select>
+      </div>
+
+      <button onclick="generateNewPwa()" id="genNewBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-semibold text-sm active:scale-95 transition">
+        Generate Preview with Gemini
+      </button>
+    </div>
+  </div>
+
+  <!-- Workspace Modal (Workflow A + Preview + History + Commit) -->
+  <div id="workspaceModal" class="hidden fixed inset-0 z-40 bg-slate-900 flex flex-col">
+    <!-- Top Bar -->
+    <div class="flex items-center justify-between px-3 py-2.5 bg-slate-900 border-b border-slate-800" style="padding-top: max(0.625rem, env(safe-area-inset-top));">
+      <button onclick="closeWorkspace()" class="text-indigo-400 font-medium text-sm px-2 py-1">← Repos</button>
+      <div class="flex-1 text-center px-2 truncate">
+        <p id="wsRepoTitle" class="text-sm font-semibold truncate"></p>
+        <p id="wsRepoMeta" class="text-[10px] text-slate-400 truncate"></p>
+      </div>
+      <a id="wsLiveLink" href="#" target="_blank" class="hidden text-xs font-semibold text-emerald-400 px-2 py-1 bg-emerald-500/10 rounded-lg">Live ↗</a>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex border-b border-slate-800 bg-slate-900/80 text-xs font-semibold">
+      <button onclick="switchWsTab('chat')" id="tabChat" class="flex-1 py-2.5 border-b-2 border-indigo-500 text-indigo-300">AI Builder</button>
+      <button onclick="switchWsTab('preview')" id="tabPreview" class="flex-1 py-2.5 border-b-2 border-transparent text-slate-400">Preview</button>
+      <button onclick="switchWsTab('history')" id="tabHistory" class="flex-1 py-2.5 border-b-2 border-transparent text-slate-400">History</button>
+    </div>
+
+    <!-- Tab: AI Builder / Follow-Up Tweaks -->
+    <div id="panelChat" class="flex-1 flex flex-col overflow-hidden">
+      <div class="px-3 py-2 bg-slate-900/60 border-b border-slate-800 flex items-center justify-between gap-2">
+        <select id="wsModelSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+          <option value="gemini-3.5-flash-lite">3.5 Flash-Lite</option>
+          <option value="gemini-3.8-flash">3.8 Flash</option>
+        </select>
+        <span id="draftBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Uncommitted draft</span>
+        <button onclick="openCommitBar()" id="openCommitBtn" class="hidden px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Commit & Deploy</button>
+      </div>
+
+      <div id="wsMessages" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm"></div>
+
+      <!-- Commit Bar -->
+      <div id="commitBar" class="hidden p-3 bg-slate-800 border-t border-slate-700 space-y-2">
+        <input id="commitMsgInput" type="text" placeholder="Commit message (e.g., Add dark mode toggle)"
+          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none" />
+        <div class="flex gap-2">
+          <button onclick="commitCurrentDraft()" id="commitConfirmBtn" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold active:scale-95 transition">
+            Push to GitHub & Deploy
+          </button>
+          <button onclick="document.getElementById('commitBar').classList.add('hidden')" class="px-3 py-2.5 rounded-xl bg-slate-700 text-slate-300 text-xs">Cancel</button>
+        </div>
+      </div>
+
+      <div class="p-3 border-t border-slate-800 flex gap-2" style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));">
+        <input id="wsPromptInput" type="text" placeholder="Ask Gemini to add a feature or tweak..."
+          onkeydown="if(event.key==='Enter') sendWorkspacePrompt()"
+          class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button onclick="sendWorkspacePrompt()" id="wsSendBtn" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold active:scale-95 transition">Run</button>
+      </div>
+    </div>
+
+    <!-- Tab: Live Preview -->
+    <div id="panelPreview" class="hidden flex-1 flex flex-col">
+      <div class="px-3 py-2 bg-slate-800 flex items-center justify-between text-xs">
+        <span class="text-slate-300">Live iPhone Preview</span>
+        <button onclick="openCommitBar(); switchWsTab('chat');" id="previewCommitBtn" class="hidden px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold">Commit & Deploy</button>
+      </div>
+      <iframe id="previewFrame" class="flex-1 w-full border-0" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+    </div>
+
+    <!-- Tab: Rollback / Commit History -->
+    <div id="panelHistory" class="hidden flex-1 overflow-y-auto p-4 space-y-3">
+      <p class="text-xs text-slate-400">Tap any commit below to load that version into your Preview. You can then commit it to roll back.</p>
+      <div id="historyList" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-800 border border-slate-600 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    const GH_API = 'https://api.github.com';
+    const GH_HEADERS = (token) => ({
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2026-03-10'
+    });
+
+    let ghToken = localStorage.getItem('rf_gh_token') || '';
+    let geminiKey = localStorage.getItem('rf_gemini_key') || '';
+    let ghUser = localStorage.getItem('rf_gh_user') || '';
+    let repos = [];
+
+    // Active Workspace State
+    let wsMode = 'edit'; // 'edit' | 'new'
+    let wsRepo = null;
+    let wsNewRepoName = '';
+    let wsBranch = 'main';
+    let wsFileSha = null;
+    let wsOriginalCode = '';
+    let wsDraftCode = '';
+    let wsHasDraft = false;
+    let wsChatHistory = [];
+
+    window.addEventListener('load', () => {
+      document.getElementById('ghTokenInput').value = ghToken;
+      document.getElementById('geminiKeyInput').value = geminiKey;
+      const savedModel = localStorage.getItem('rf_model') || 'gemini-3.5-flash-lite';
+      document.getElementById('modelSelect').value = savedModel;
+      document.getElementById('wsModelSelect').value = savedModel;
+      if (ghToken) initGitHub();
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function base64ToUtf8(b64) {
+      const bin = atob(b64.replace(/\n/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    function stripHtmlFences(text) {
+      const fenced = text.match(/```(?:html)?\s*([\s\S]*?)```/i);
+      if (fenced && fenced[1]) return fenced[1].trim();
+      const idx = text.search(/<!DOCTYPE html|<html/i);
+      if (idx !== -1) return text.slice(idx).trim();
+      return text.trim();
+    }
+
+    // --- Settings ---
+    function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
+    function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+
+    async function saveSettings() {
+      ghToken = document.getElementById('ghTokenInput').value.trim();
+      geminiKey = document.getElementById('geminiKeyInput').value.trim();
+      const model = document.getElementById('modelSelect').value;
+      localStorage.setItem('rf_gh_token', ghToken);
+      localStorage.setItem('rf_gemini_key', geminiKey);
+      localStorage.setItem('rf_model', model);
+      document.getElementById('wsModelSelect').value = model;
+      closeSettingsModal();
+      if (ghToken) await initGitHub();
+      showToast('Settings saved');
+    }
+
+    async function initGitHub() {
+      try {
+        const res = await fetch(`${GH_API}/user`, { headers: GH_HEADERS(ghToken) });
+        if (!res.ok) throw new Error('Invalid GitHub token');
+        const user = await res.json();
+        ghUser = user.login;
+        localStorage.setItem('rf_gh_user', ghUser);
+        document.getElementById('statusSubtitle').textContent = `@${ghUser}`;
+        document.getElementById('statusSubtitle').className = 'text-xs text-emerald-400';
+        document.getElementById('setupBanner').classList.add('hidden');
+        await loadRepos();
+      } catch (e) {
+        document.getElementById('statusSubtitle').textContent = 'Auth error — check token';
+        document.getElementById('statusSubtitle').className = 'text-xs text-rose-400';
+        showToast('GitHub auth failed');
+      }
+    }
+
+    async function loadRepos() {
+      if (!ghToken) return openSettingsModal();
+      document.getElementById('loadingRepos').classList.remove('hidden');
+      try {
+        const res = await fetch(`${GH_API}/user/repos?sort=updated&per_page=100`, { headers: GH_HEADERS(ghToken) });
+        repos = await res.json();
+        renderRepos();
+      } catch (e) {
+        showToast('Could not load repos');
+      } finally {
+        document.getElementById('loadingRepos').classList.add('hidden');
+      }
+    }
+
+    function renderRepos() {
+      const q = document.getElementById('repoSearch').value.trim().toLowerCase();
+      const filtered = (repos || []).filter(r => !q || r.name.toLowerCase().includes(q) || (r.description || '').toLowerCase().includes(q));
+      const list = document.getElementById('repoList');
+      if (!filtered.length) {
+        list.innerHTML = '<p class="text-center text-slate-400 text-sm py-8">No repositories found.</p>';
+        return;
+      }
+      list.innerHTML = filtered.map(r => `
+        <div onclick="openRepoWorkspace('${r.name}')" class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 active:scale-[0.98] transition cursor-pointer">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-white">${r.name}</h3>
+            <span class="text-[10px] px-2 py-0.5 rounded-full ${r.private ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">${r.private ? 'Private' : 'Public'}</span>
+          </div>
+          ${r.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-2">${r.description}</p>` : ''}
+          <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Branch: ${r.default_branch || 'main'}</span>
+            <span>Updated ${new Date(r.updated_at).toLocaleDateString()}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // --- Workflow A: Open Existing Repo ---
+    async function openRepoWorkspace(name) {
+      const repo = repos.find(r => r.name === name);
+      if (!repo) return;
+      wsMode = 'edit';
+      wsRepo = repo;
+      wsNewRepoName = '';
+      wsBranch = repo.default_branch || 'main';
+      wsHasDraft = false;
+      wsChatHistory = [];
+      wsFileSha = null;
+      wsOriginalCode = '';
+      wsDraftCode = '';
+
+      document.getElementById('wsRepoTitle').textContent = repo.name;
+      document.getElementById('wsRepoMeta').textContent = `${ghUser}/${repo.name} • ${wsBranch}`;
+      const liveLink = document.getElementById('wsLiveLink');
+      liveLink.href = `https://${ghUser}.github.io/${repo.name}/?v=${Date.now()}`;
+      liveLink.classList.remove('hidden');
+
+      updateDraftUI();
+      document.getElementById('wsMessages').innerHTML = '';
+      document.getElementById('workspaceModal').classList.remove('hidden');
+      switchWsTab('chat');
+
+      appendWsMsg('model', `Loading index.html from ${repo.name}...`);
+      try {
+        const res = await fetch(`${GH_API}/repos/${ghUser}/${repo.name}/contents/index.html?ref=${wsBranch}`, { headers: GH_HEADERS(ghToken) });
+        if (res.status === 404) {
+          wsOriginalCode = '';
+          wsDraftCode = '';
+          appendWsMsg('model', 'No index.html found yet. Describe the app you want to create for this repo.');
+        } else {
+          const data = await res.json();
+          wsFileSha = data.sha;
+          wsOriginalCode = base64ToUtf8(data.content);
+          wsDraftCode = wsOriginalCode;
+          document.getElementById('previewFrame').srcdoc = wsOriginalCode;
+          appendWsMsg('model', `Loaded index.html (${wsOriginalCode.length.toLocaleString()} chars). What feature should I add or tweak?`);
+        }
+        loadCommitHistory();
+      } catch (e) {
+        appendWsMsg('model', 'Failed to load index.html from GitHub.');
+      }
+    }
+
+    // --- Workflow B: New PWA ---
+    function openNewPwaModal() {
+      if (!ghToken || !geminiKey) {
+        showToast('Add GitHub token & Gemini key in Settings first');
+        return openSettingsModal();
+      }
+      document.getElementById('newPwaModal').classList.remove('hidden');
+    }
+    function closeNewPwaModal() { document.getElementById('newPwaModal').classList.add('hidden'); }
+
+    async function generateNewPwa() {
+      const name = document.getElementById('newRepoName').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-');
+      const prompt = document.getElementById('newRepoPrompt').value.trim();
+      const model = document.getElementById('newRepoModel').value;
+      if (!name || !prompt) return showToast('Enter a repo name and description');
+
+      closeNewPwaModal();
+      wsMode = 'new';
+      wsRepo = null;
+      wsNewRepoName = name;
+      wsBranch = 'main';
+      wsFileSha = null;
+      wsOriginalCode = '';
+      wsDraftCode = '';
+      wsChatHistory = [];
+      wsHasDraft = false;
+
+      document.getElementById('wsRepoTitle').textContent = name;
+      document.getElementById('wsRepoMeta').textContent = 'New PWA (not yet created on GitHub)';
+      document.getElementById('wsLiveLink').classList.add('hidden');
+      document.getElementById('wsModelSelect').value = model;
+      document.getElementById('wsMessages').innerHTML = '';
+      document.getElementById('workspaceModal').classList.remove('hidden');
+      switchWsTab('chat');
+
+      await runGeminiBuild(`Create a complete, mobile-first single-file index.html PWA for iPhone named "${name}". Requirements: ${prompt}`, true);
+    }
+
+    // --- Gemini Builder / Tweaks ---
+    function appendWsMsg(role, text) {
+      const box = document.getElementById('wsMessages');
+      const div = document.createElement('div');
+      div.className = role === 'user'
+        ? 'ml-auto max-w-[85%] bg-indigo-600 text-white p-3 rounded-2xl rounded-tr-sm text-xs whitespace-pre-wrap'
+        : 'mr-auto max-w-[92%] bg-slate-800 text-slate-100 p-3 rounded-2xl rounded-tl-sm text-xs whitespace-pre-wrap';
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    async function sendWorkspacePrompt() {
+      const input = document.getElementById('wsPromptInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      await runGeminiBuild(text, wsMode === 'new' && !wsDraftCode);
+    }
+
+    async function runGeminiBuild(userPrompt, isNewApp = false) {
+      if (!geminiKey) return showToast('Add your Gemini API key in Settings first');
+      const model = document.getElementById('wsModelSelect').value;
+      appendWsMsg('user', userPrompt);
+      const statusMsg = appendWsMsg('model', `Building with ${model}...`);
+      document.getElementById('wsSendBtn').disabled = true;
+
+      const systemInstruction = isNewApp
+        ? 'Return ONLY a complete, self-contained single-file HTML5 PWA using Tailwind CDN, mobile-first dark UI, iOS safe-area insets, and localStorage persistence. Do not truncate code. Return the HTML inside a single ```html code block.'
+        : 'You are updating an existing single-file HTML5 PWA. Preserve ALL existing features unless explicitly asked to remove them. Never truncate or use placeholder comments. Return ONLY the complete updated HTML inside a single ```html code block.';
+
+      const payloadText = isNewApp
+        ? userPrompt
+        : `CURRENT index.html:\n\`\`\`html\n${wsDraftCode || wsOriginalCode}\n\`\`\`\n\nREQUESTED CHANGE:\n${userPrompt}`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: payloadText }] }]
+          })
+        });
+        const data = await res.json();
+        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!raw) throw new Error(data?.error?.message || 'Empty response from Gemini');
+
+        const newHtml = stripHtmlFences(raw);
+        if (!newHtml.toLowerCase().includes('<html') && !newHtml.toLowerCase().includes('<!doctype')) {
+          throw new Error('Gemini did not return valid HTML');
+        }
+
+        wsDraftCode = newHtml;
+        wsHasDraft = true;
+        document.getElementById('previewFrame').srcdoc = wsDraftCode;
+        document.getElementById('commitMsgInput').value = isNewApp
+          ? `Initial ${wsNewRepoName} PWA`
+          : userPrompt.slice(0, 60);
+        updateDraftUI();
+        statusMsg.textContent = `Ready! Preview updated (${newHtml.length.toLocaleString()} chars). Tap Preview to inspect or Commit & Deploy to push live.`;
+      } catch (e) {
+        statusMsg.textContent = 'Error: ' + e.message;
+      } finally {
+        document.getElementById('wsSendBtn').disabled = false;
+      }
+    }
+
+    function updateDraftUI() {
+      document.getElementById('draftBadge').classList.toggle('hidden', !wsHasDraft);
+      document.getElementById('openCommitBtn').classList.toggle('hidden', !wsHasDraft);
+      document.getElementById('previewCommitBtn').classList.toggle('hidden', !wsHasDraft);
+    }
+
+    function openCommitBar() {
+      document.getElementById('commitBar').classList.remove('hidden');
+    }
+
+    // --- Commit & Deploy (and Create Repo + Enable Pages for Workflow B) ---
+    async function commitCurrentDraft() {
+      if (!wsDraftCode) return;
+      const msg = document.getElementById('commitMsgInput').value.trim() || 'Update via RepoForge';
+      const btn = document.getElementById('commitConfirmBtn');
+      btn.disabled = true;
+      btn.textContent = 'Deploying...';
+
+      try {
+        if (wsMode === 'new' && !wsRepo) {
+          // 1. Create repository
+          const createRes = await fetch(`${GH_API}/user/repos`, {
+            method: 'POST',
+            headers: { ...GH_HEADERS(ghToken), 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: wsNewRepoName, private: false, auto_init: false })
+          });
+          if (!createRes.ok) {
+            const err = await createRes.json();
+            throw new Error(err.message || 'Could not create repository');
+          }
+          wsRepo = await createRes.json();
+          wsBranch = wsRepo.default_branch || 'main';
+        }
+
+        // 2. Commit index.html
+        const putBody = {
+          message: msg,
+          content: utf8ToBase64(wsDraftCode),
+          branch: wsBranch
+        };
+        if (wsFileSha) putBody.sha = wsFileSha;
+
+        const putRes = await fetch(`${GH_API}/repos/${ghUser}/${wsRepo.name}/contents/index.html`, {
+          method: 'PUT',
+          headers: { ...GH_HEADERS(ghToken), 'Content-Type': 'application/json' },
+          body: JSON.stringify(putBody)
+        });
+        if (!putRes.ok) {
+          const err = await putRes.json();
+          throw new Error(err.message || 'Commit failed');
+        }
+        const putData = await putRes.json();
+        wsFileSha = putData.content.sha;
+        wsOriginalCode = wsDraftCode;
+        wsHasDraft = false;
+
+        // 3. Enable GitHub Pages if new repo
+        if (wsMode === 'new') {
+          await fetch(`${GH_API}/repos/${ghUser}/${wsRepo.name}/pages`, {
+            method: 'POST',
+            headers: { ...GH_HEADERS(ghToken), 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source: { branch: wsBranch, path: '/' } })
+          }).catch(() => {});
+          wsMode = 'edit';
+          document.getElementById('wsRepoMeta').textContent = `${ghUser}/${wsRepo.name} • ${wsBranch}`;
+        }
+
+        const liveUrl = `https://${ghUser}.github.io/${wsRepo.name}/?v=${Date.now()}`;
+        const liveLink = document.getElementById('wsLiveLink');
+        liveLink.href = liveUrl;
+        liveLink.classList.remove('hidden');
+
+        document.getElementById('commitBar').classList.add('hidden');
+        updateDraftUI();
+        appendWsMsg('model', `Deployed! GitHub Pages will finish updating in ~60 seconds:\n${liveUrl}`);
+        loadRepos();
+        loadCommitHistory();
+        showToast('Committed & deploying!');
+      } catch (e) {
+        showToast(e.message);
+        appendWsMsg('model', 'Deploy error: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Push to GitHub & Deploy';
+      }
+    }
+
+    // --- Commit History / Rollback ---
+    async function loadCommitHistory() {
+      if (!wsRepo) return;
+      const list = document.getElementById('historyList');
+      list.innerHTML = '<p class="text-xs text-slate-400">Loading history...</p>';
+      try {
+        const res = await fetch(`${GH_API}/repos/${ghUser}/${wsRepo.name}/commits?path=index.html&per_page=5`, { headers: GH_HEADERS(ghToken) });
+        const commits = await res.json();
+        if (!Array.isArray(commits) || !commits.length) {
+          list.innerHTML = '<p class="text-xs text-slate-400">No commits found.</p>';
+          return;
+        }
+        list.innerHTML = commits.map(c => `
+          <div class="p-3 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-white truncate">${c.commit.message}</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">${new Date(c.commit.author.date).toLocaleString()} • ${c.sha.slice(0, 7)}</p>
+            </div>
+            <button onclick="loadCommitIntoPreview('${c.sha}')" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-700 text-indigo-300 text-xs font-semibold active:scale-95 transition">
+              Revert
+            </button>
+          </div>
+        `).join('');
+      } catch (e) {
+        list.innerHTML = '<p class="text-xs text-rose-400">Could not load commit history.</p>';
+      }
+    }
+
+    async function loadCommitIntoPreview(sha) {
+      try {
+        const res = await fetch(`${GH_API}/repos/${ghUser}/${wsRepo.name}/contents/index.html?ref=${sha}`, { headers: GH_HEADERS(ghToken) });
+        const data = await res.json();
+        wsDraftCode = base64ToUtf8(data.content);
+        wsHasDraft = true;
+        document.getElementById('previewFrame').srcdoc = wsDraftCode;
+        document.getElementById('commitMsgInput').value = `Revert index.html to ${sha.slice(0, 7)}`;
+        updateDraftUI();
+        switchWsTab('preview');
+        showToast('Loaded older version into Preview');
+      } catch (e) {
+        showToast('Failed to load commit');
+      }
+    }
+
+    // --- Tabs ---
+    function switchWsTab(tab) {
+      ['chat', 'preview', 'history'].forEach(t => {
+        document.getElementById(`panel${t[0].toUpperCase() + t.slice(1)}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab${t[0].toUpperCase() + t.slice(1)}`);
+        btn.className = t === tab
+          ? 'flex-1 py-2.5 border-b-2 border-indigo-500 text-indigo-300'
+          : 'flex-1 py-2.5 border-b-2 border-transparent text-slate-400';
+      });
+    }
+
+    function closeWorkspace() {
+      document.getElementById('workspaceModal').classList.add('hidden');
+      document.getElementById('previewFrame').srcdoc = '';
+      document.getElementById('commitBar').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
